@@ -9,13 +9,24 @@ function getISOWeek(date: Date) {
   return Math.ceil((((d.getTime() - yearStart.getTime()) / 86400000) + 1) / 7)
 }
 
-const mapping: Record<string, string> = {
-  'Café arabica':     'vol_cafe',
-  'Bœuf haché 15%':  'vol_viandes',
-  'Lait entier':      'vol_laitiers',
-  'Farine T55':       'vol_farine',
-  'Huile tournesol':  'vol_huiles',
-  'Électricité spot': 'vol_energie',
+function volumeKey(nom: string): string | null {
+  const n = nom.toLowerCase()
+  if (n.includes('café') || n.includes('cafe')) return 'vol_cafe'
+  if (n.includes('bœuf') || n.includes('boeuf') || n.includes('viande bovine')) return 'vol_viandes'
+  if ((n.includes('lait') || n.includes('beurre') || n.includes('crème') || n.includes('creme')) && !n.includes('laitue')) return 'vol_laitiers'
+  if (n.includes('farine')) return 'vol_farine'
+  if (n.includes('tournesol')) return 'vol_huiles'
+  if (n.includes('électricité') || n.includes('electricite') || n.includes('gaz')) return 'vol_energie'
+  return null
+}
+
+const VOLUME_PRODUCTS: Record<string, string[]> = {
+  vol_cafe: ['café', 'cafe', 'cacao'],
+  vol_viandes: ['viande', 'bœuf', 'boeuf', 'volaille', 'porc'],
+  vol_laitiers: ['lait', 'beurre', 'crème', 'fromage'],
+  vol_farine: ['blé', 'ble', 'farine', 'céréale'],
+  vol_huiles: ['huile', 'tournesol', 'olive'],
+  vol_energie: ['électricité', 'electricite', 'gaz', 'énergie', 'energie'],
 }
 
 export async function GET(request: Request) {
@@ -40,7 +51,7 @@ export async function GET(request: Request) {
 
   const { data: signaux } = await supabase
     .from('signaux_geopolitiques')
-    .select('titre, produits_lies, impact, horizon')
+    .select('titre, produits_lies, impact_probable, horizon')
     .gte('fetched_at', new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString())
 
   const { data: profils } = await supabase
@@ -62,11 +73,15 @@ export async function GET(request: Request) {
 
     // Calcul surcoût
     if (profil.alert_surcout && indicateurs) {
-      const totalImpact = indicateurs.reduce((sum: number, ind: { nom: string; variation_pct: number }) => {
-        const volKey = mapping[ind.nom] as keyof typeof profil
-        const vol = (profil[volKey] as number) || 0
-        return sum + Math.round(vol * ind.variation_pct / 100)
-      }, 0)
+      const usedVolumeKeys = new Set<string>()
+      let totalImpact = 0
+      for (const ind of indicateurs as { nom: string; variation_pct: number }[]) {
+        const key = volumeKey(ind.nom)
+        if (!key || usedVolumeKeys.has(key)) continue
+        usedVolumeKeys.add(key)
+        const vol = Number((profil as Record<string, unknown>)[key] ?? 0)
+        totalImpact += Math.round(vol * Number(ind.variation_pct ?? 0) / 100)
+      }
 
       const seuil = profil.seuil_alerte_euros || 200
       if (totalImpact > seuil) {
@@ -85,16 +100,16 @@ export async function GET(request: Request) {
 
     // Signaux géopolitiques sur produits achetés
     if (profil.alert_geopolitique && signaux) {
-      const produitsCHR = Object.entries(mapping)
-        .filter(([, volKey]) => (profil[volKey as keyof typeof profil] as number) > 0)
-        .map(([nom]) => nom.toLowerCase())
+      const produitsCHR = Object.entries(VOLUME_PRODUCTS)
+        .filter(([volKey]) => Number((profil as Record<string, unknown>)[volKey] ?? 0) > 0)
+        .flatMap(([, produits]) => produits)
 
       for (const signal of signaux) {
         const produits = (signal.produits_lies as string[]) || []
         const match = produits.some((p: string) =>
           produitsCHR.some(pc => pc.includes(p.toLowerCase()) || p.toLowerCase().includes(pc.split(' ')[0]))
         )
-        if (match && signal.impact === 'hausse') {
+        if (match && signal.impact_probable === 'hausse') {
           alertEmails.push({
             eventName: 'alert_geopolitical',
             properties: {
