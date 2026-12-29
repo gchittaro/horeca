@@ -222,7 +222,7 @@ export default async function HomePage() {
                 <div style={{ fontSize: 13, fontWeight: 500, color: '#26215C', marginBottom: 3 }}>{sig.titre}</div>
                 <div style={{ fontSize: 12, color: '#444441', lineHeight: 1.5, marginBottom: 4 }}>{sig.description}</div>
                 <div style={{ fontSize: 10, color: '#888780', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                  {`Signal géopolitique${sig.zone ? ' · ' + sig.zone : ''}${sig.source ? ' · ' + sig.source : ''}${semaine ? ' · Semaine ' + semaine : ''}${sig.intensite ? ' · Intensité ' + sig.intensite : ''}`}
+                  {`Signal géopolitique${sig.zone ? ' · ' + sig.zone : ''}${sig.source ? ' · ' + sig.source : ''}${sig.fetched_at ? ' · ' + new Date(sig.fetched_at).toLocaleDateString('fr-FR') : ''}${sig.intensite ? ' · Intensité ' + sig.intensite : ''}`}
                 </div>
               </div>
             </div>
