@@ -28,7 +28,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script async src="https://www.googletagmanager.com/gtag/js?id=G-G435FPK69S" />
         <script dangerouslySetInnerHTML={{ __html: `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-G435FPK69S');` }} />
       </head>
-      <body suppressHydrationWarning>{children}</body>
+      <body suppressHydrationWarning>
+        {children}
+        <footer style={{ background: '#1FA855', color: '#fff', padding: '10px 20px', textAlign: 'center', fontSize: 13, lineHeight: 1.5 }}>
+          Le brief hebdomadaire CHR sur WhatsApp :{' '}
+          <a href="https://whatsapp.com/channel/0029VbE9i6XLNSa4ZHdhlk3g" target="_blank" rel="noopener noreferrer" style={{ color: '#fff', fontWeight: 600, textDecoration: 'underline' }}>
+            suivre le canal HoReCa.Watch
+          </a>
+        </footer>
+      </body>
     </html>
   )
 }
