@@ -142,7 +142,7 @@ export default function WeeklyBriefDemo({ loggedIn = false, isPro = false }: { l
           <div style={{ padding: '14px 20px', borderBottom: '0.5px solid #3C3489', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
             <div style={{ fontSize: 12, color: '#AFA9EC', display: 'flex', alignItems: 'center', gap: 7 }}>
               <span style={{ fontSize: 14 }}>🧠</span>
-              Brief du lundi — semaine du 26 mai 2026
+              Brief du lundi — exemple fictif
             </div>
             <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 20, background: '#7F77DD', color: '#fff', fontWeight: 500 }}>
               {roleLabel}
