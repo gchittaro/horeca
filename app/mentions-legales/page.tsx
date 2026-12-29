@@ -7,7 +7,7 @@ export default function MentionsLegalesPage() {
   return (
     <LegalShell title="Mentions légales">
       <h2 style={{ fontSize: 17, fontWeight: 600, margin: '10px 0 0' }}>Éditeur du site</h2>
-      <p style={{ margin: 0 }}>Le site horeca.watch est édité par HoReCa.Watch. Contact : <a href="mailto:team@horeca.watch" style={{ color: '#534AB7' }}>team@horeca.watch</a>.</p>
+      <p style={{ margin: 0 }}>Le site horeca.watch est édité par HoReCa.Watch. Contact : <a href="mailto:support@horeca.watch" style={{ color: '#534AB7' }}>support@horeca.watch</a>.</p>
       <h2 style={{ fontSize: 17, fontWeight: 600, margin: '10px 0 0' }}>Hébergement</h2>
       <p style={{ margin: 0 }}>Le site est hébergé par Vercel Inc., États-Unis. La base de données et l&apos;authentification sont opérées par Supabase.</p>
       <h2 style={{ fontSize: 17, fontWeight: 600, margin: '10px 0 0' }}>Propriété intellectuelle</h2>
