@@ -88,11 +88,12 @@ export async function GET(request: Request) {
   const errors: string[] = []
 
   for (const user of users || []) {
-    const plan = user.user_metadata?.plan
-    if (plan !== 'pro' && plan !== 'team') continue
-
-    const { data: profil } = await admin.from('etablissements').select('type_etablissement, region, couverts_par_jour, vol_cafe, vol_viandes, vol_laitiers, vol_farine, vol_huiles, vol_energie').eq('user_id', user.id).single()
+    const { data: profil } = await admin.from('etablissements').select('plan, type_etablissement, region, couverts_par_jour, vol_cafe, vol_viandes, vol_laitiers, vol_farine, vol_huiles, vol_energie').eq('user_id', user.id).single()
     if (!profil) continue
+
+    const metaPlan = user.user_metadata?.plan
+    const plan = (metaPlan === 'pro' || metaPlan === 'team') ? metaPlan : profil.plan
+    if (plan !== 'pro' && plan !== 'team') continue
 
     try {
       const brief = await generateBrief(profil as Record<string, unknown>, indicateurs || [], signaux || [], semaine, annee)
