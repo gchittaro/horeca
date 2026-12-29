@@ -52,9 +52,13 @@ export default async function PricingPage() {
           HoReCa<span style={{ color: '#AFA9EC' }}>.</span>Watch
         </div>
         <div style={{ display: 'flex', gap: 20 }}>
-          {['Mentions légales', 'CGU', 'Contact'].map(l => (
-            <a key={l} href="#" style={{ fontSize: 12, color: '#AFA9EC', textDecoration: 'none' }}>{l}</a>
-          ))}
+          {[
+  { label: 'Mentions légales', href: '/mentions-legales' },
+  { label: 'CGU', href: '/cgu' },
+  { label: 'Contact', href: '/contact' },
+].map(({ label, href }) => (
+  <a key={label} href={href} style={{ fontSize: 12, color: '#AFA9EC', textDecoration: 'none' }}>{label}</a>
+))}
         </div>
       </footer>
 
