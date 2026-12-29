@@ -12,6 +12,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${BASE_URL}/mentions-legales`, changeFrequency: 'yearly', priority: 0.2 },
     { url: `${BASE_URL}/cgu`, changeFrequency: 'yearly', priority: 0.2 },
     { url: `${BASE_URL}/contact`, changeFrequency: 'yearly', priority: 0.3 },
+    { url: `${BASE_URL}/confidentialite`, changeFrequency: 'yearly', priority: 0.2 },
+    { url: `${BASE_URL}/suppression-donnees`, changeFrequency: 'yearly', priority: 0.2 },
   ]
 
   const posts: MetadataRoute.Sitemap = blogPosts.map(post => ({
