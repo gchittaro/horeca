@@ -22,8 +22,8 @@ async function generateBrief(profil: Record<string, unknown>, indicateurs: unkno
     `${i.nom} : ${i.valeur} ${i.unite} (${i.variation_pct > 0 ? '+' : ''}${i.variation_pct.toFixed(1)}%)`
   ).join('\n')
 
-  const sigText = (signaux as { titre: string; impact: string; horizon: string }[]).map(s =>
-    `• ${s.titre} — impact ${s.impact}, horizon ${s.horizon}`
+  const sigText = (signaux as { titre: string; impact_probable: string | null; horizon: string | null }[]).map(s =>
+    `• ${s.titre} — impact ${s.impact_probable ?? 'non déterminé'}, horizon ${s.horizon ?? 'non précisé'}`
   ).join('\n')
 
   const prompt = `Tu es un conseiller opérationnel pour les professionnels CHR en France.
@@ -82,7 +82,7 @@ export async function GET(request: Request) {
 
   const { data: { users } } = await admin.auth.admin.listUsers()
   const { data: indicateurs } = await admin.from('indicateurs').select('nom, valeur, unite, variation_pct, categorie').eq('semaine', semaine).eq('annee', annee)
-  const { data: signaux } = await admin.from('signaux_geopolitiques').select('titre, impact, horizon').order('fetched_at', { ascending: false }).limit(3)
+  const { data: signaux } = await admin.from('signaux_geopolitiques').select('titre, impact_probable, horizon').order('fetched_at', { ascending: false }).limit(3)
 
   let generated = 0
   const errors: string[] = []
