@@ -4,7 +4,7 @@ import {
   IconBuildingStore, IconBell,
 } from '@tabler/icons-react'
 import { createClient } from '@/lib/supabase/server'
-import { tickerItems } from '@/lib/mock-data'
+import { createAdminClient } from '@/lib/supabase/admin'
 import WeeklyBriefDemo from '@/app/components/WeeklyBriefDemo'
 import SignupPortal from '@/app/components/SignupPortal'
 import NavSignupButton from '@/app/components/NavSignupButton'
@@ -12,37 +12,33 @@ import HeroEmailCapture from '@/app/components/HeroEmailCapture'
 import PricingSection from '@/app/components/PricingSection'
 
 const features = [
-  { Icon: IconChartLine,    title: 'Prix matières premières', desc: 'Café, blé, sucre, cacao en temps réel via Alpha Vantage (ICE/CME). Viandes et produits laitiers via FranceAgriMer.' },
+  { Icon: IconChartLine,    title: 'Prix matières premières', desc: 'Café, blé, sucre, cacao issus d\'Alpha Vantage. Autres matières premières suivies comme repères de marché.' },
   { Icon: IconWorld,        title: 'Signaux géopolitiques',   desc: 'GDELT analyse 100+ langues pour anticiper les tensions sur les approvisionnements.' },
-  { Icon: IconBolt,         title: 'Énergie',                 desc: 'Électricité spot et gaz TTF via ODRÉ et RTE Open Data.' },
-  { Icon: IconScale,        title: 'Réglementation',          desc: 'Légifrance, JO, DGCCRF, convention HCR — les textes qui comptent, résumés.' },
+  { Icon: IconBolt,         title: 'Énergie',                 desc: 'Électricité spot, gaz TTF et GNR suivis comme repères de coûts.' },
+  { Icon: IconScale,        title: 'Réglementation',          desc: 'Légifrance, JO, presse spécialisée — les textes et alertes qui comptent, résumés.' },
   { Icon: IconBuildingStore, title: 'Profil établissement',   desc: 'Renseignez vos volumes — recevez des alertes calculées pour votre situation réelle.' },
   { Icon: IconBell,         title: 'Alertes personnalisées',  desc: 'Seuils sur mesure — notifié avant que les prix impactent vos marges.' },
 ]
 
-const signals = [
-  {
-    type: 'geo' as const,
-    Icon: IconWorld,
-    title: "Sécheresse Côte d'Ivoire — cacao sous tension",
-    desc: "GDELT détecte une intensification médiatique +38% sur 7j. Probabilité de hausse élevée dans 4–6 semaines.",
-    time: "Signal géopolitique · GDELT · Semaine 21",
-  },
-  {
-    type: 'food' as const,
-    Icon: IconChartLine,
-    title: "Café arabica : plus haut depuis 18 mois",
-    desc: "+11,2% sur le mois, porté par la sécheresse brésilienne et la demande asiatique.",
-    time: "Food · Alpha Vantage · ICE · Semaine 21",
-  },
-  {
-    type: 'legal' as const,
-    Icon: IconScale,
-    title: "Affichage prix cartes — décret applicable le 01/09/2026",
-    desc: "Mention TTC et TVA distincte obligatoire sur les menus. 15 semaines pour se mettre en conformité. Source : Légifrance.",
-    time: "Juridique · Légifrance · Semaine 18",
-  },
-]
+type IndicateurHome = {
+  nom: string
+  valeur: number
+  unite: string | null
+  variation_pct: number | null
+  categorie: string
+  source: string | null
+}
+
+type SignalHome = {
+  titre: string
+  description: string | null
+  zone: string | null
+  impact_probable: string | null
+  horizon: string | null
+  intensite: string | null
+  source: string | null
+  fetched_at: string | null
+}
 
 const sigIconStyle: Record<string, { bg: string; color: string }> = {
   geo:   { bg: '#E1F5EE', color: '#0F6E56' },
@@ -51,13 +47,53 @@ const sigIconStyle: Record<string, { bg: string; color: string }> = {
 }
 
 export default async function HomePage() {
-  const doubled = [...tickerItems, ...tickerItems]
-
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   const plan = user?.user_metadata?.plan as string | undefined
   const isPro = plan === 'pro' || plan === 'team'
   const loggedIn = !!user
+
+  const admin = createAdminClient()
+  const { data: latestMeta } = await admin
+    .from('indicateurs')
+    .select('semaine, annee')
+    .order('annee', { ascending: false })
+    .order('semaine', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+
+  const semaine: number | null = latestMeta?.semaine ?? null
+  const annee: number | null = latestMeta?.annee ?? null
+
+  let indicateurs: IndicateurHome[] = []
+  if (semaine !== null && annee !== null) {
+    const { data } = await admin
+      .from('indicateurs')
+      .select('nom, valeur, unite, variation_pct, categorie, source')
+      .eq('semaine', semaine)
+      .eq('annee', annee)
+      .order('categorie')
+      .order('nom')
+    indicateurs = (data ?? []) as IndicateurHome[]
+  }
+
+  const { data: signauxData } = await admin
+    .from('signaux_geopolitiques')
+    .select('titre, description, zone, impact_probable, horizon, intensite, source, fetched_at')
+    .order('fetched_at', { ascending: false })
+    .limit(3)
+  const signaux = (signauxData ?? []) as SignalHome[]
+
+  const formaterVariation = (v: number | null) => {
+    const n = Number(v ?? 0)
+    return `${n > 0 ? '+' : ''}${n.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`
+  }
+  const ticker = indicateurs.map(i => {
+    const n = Number(i.variation_pct ?? 0)
+    return { name: i.nom, change: formaterVariation(i.variation_pct), up: n > 0 ? true : n < 0 ? false : null }
+  })
+  const doubled = [...ticker, ...ticker]
+  const categories = new Set(indicateurs.map(i => i.categorie)).size
 
   return (
     <>
@@ -95,10 +131,10 @@ export default async function HomePage() {
         <div style={{ maxWidth: 680, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 18 }}>
           <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.1em', color: '#D3D1C7', display: 'flex', alignItems: 'center', gap: 8 }}>
             <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#1D9E75', flexShrink: 0 }} />
-            Veille marché CHR · France · mis à jour chaque jour
+            Veille marché CHR · France · données consolidées chaque lundi
           </div>
           <h1 className="home-hero-h1" style={{ fontSize: 42, fontWeight: 500, color: '#fff', letterSpacing: '-0.03em', lineHeight: 1.1 }}>
-            Le pouls du<br />marché <span style={{ color: '#AFA9EC' }}>CHR</span><br />en temps réel.
+            Le pouls du<br />marché <span style={{ color: '#AFA9EC' }}>CHR</span><br />chaque semaine.
           </h1>
           <p style={{ fontSize: 15, color: '#D3D1C7', lineHeight: 1.7, maxWidth: 500 }}>
             Prix matières premières, signaux géopolitiques, alertes réglementation — tout ce dont vous avez besoin pour anticiper, pas subir.
@@ -121,10 +157,10 @@ export default async function HomePage() {
 
           <div className="home-hero-stats" style={{ display: 'flex', gap: 40, marginTop: 16, paddingTop: 20, borderTop: '0.5px solid #3C3489', flexWrap: 'wrap' }}>
             {[
-              { val: '18',      label: 'Indicateurs suivis' },
-              { val: '6',       label: 'Catégories de veille' },
-              { val: 'GDELT',   label: 'Signal géopolitique' },
-              { val: '1/jour',  label: 'Fréquence de mise à jour' },
+              { val: indicateurs.length ? String(indicateurs.length) : '—', label: 'Indicateurs suivis' },
+              { val: categories ? String(categories) : '—', label: 'Catégories de veille' },
+              { val: signaux.length ? String(signaux.length) : '—', label: 'Signaux géopolitiques' },
+              { val: semaine ? 'S' + semaine : '—', label: annee ? 'Dernière collecte · ' + annee : 'Dernière collecte' },
             ].map(s => (
               <div key={s.label}>
                 <div style={{ fontSize: 24, fontWeight: 500, color: '#fff' }}>{s.val}</div>
@@ -171,22 +207,29 @@ export default async function HomePage() {
       {/* SIGNALS */}
       <section className="home-section" style={{ background: '#F0EFF9', padding: '48px 32px' }}>
         <div style={{ maxWidth: 680, margin: '0 auto', marginBottom: 20 }}>
-          <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#534AB7', marginBottom: 8, fontWeight: 500 }}>Signaux de la semaine</div>
+          <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#534AB7', marginBottom: 8, fontWeight: 500 }}>Derniers signaux géopolitiques</div>
           <div style={{ fontSize: 24, fontWeight: 500, color: '#26215C', letterSpacing: '-0.02em' }}>Ce que HoReCa.Watch surveille pour vous</div>
         </div>
         <div style={{ maxWidth: 680, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {signals.map(s => (
-            <div key={s.title} style={{ display: 'flex', alignItems: 'flex-start', gap: 14, background: '#fff', border: '0.5px solid #CECBF6', borderRadius: 12, padding: '14px 16px' }}>
-              <div style={{ width: 30, height: 30, borderRadius: 7, background: sigIconStyle[s.type].bg, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                <s.Icon size={15} color={sigIconStyle[s.type].color} />
+          {signaux.map((sig, i) => (
+            <div key={`${sig.titre}-${i}`} style={{ display: 'flex', alignItems: 'flex-start', gap: 14, background: '#fff', border: '0.5px solid #CECBF6', borderRadius: 12, padding: '14px 16px' }}>
+              <div style={{ width: 30, height: 30, borderRadius: 7, background: sigIconStyle.geo.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                <IconWorld size={15} color={sigIconStyle.geo.color} />
               </div>
               <div>
-                <div style={{ fontSize: 13, fontWeight: 500, color: '#26215C', marginBottom: 3 }}>{s.title}</div>
-                <div style={{ fontSize: 12, color: '#444441', lineHeight: 1.5, marginBottom: 4 }}>{s.desc}</div>
-                <div style={{ fontSize: 10, color: '#888780', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{s.time}</div>
+                <div style={{ fontSize: 13, fontWeight: 500, color: '#26215C', marginBottom: 3 }}>{sig.titre}</div>
+                <div style={{ fontSize: 12, color: '#444441', lineHeight: 1.5, marginBottom: 4 }}>{sig.description}</div>
+                <div style={{ fontSize: 10, color: '#888780', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                  {`Signal géopolitique${sig.zone ? ' · ' + sig.zone : ''}${sig.source ? ' · ' + sig.source : ''}${semaine ? ' · Semaine ' + semaine : ''}${sig.intensite ? ' · Intensité ' + sig.intensite : ''}`}
+                </div>
               </div>
             </div>
           ))}
+          {signaux.length === 0 && (
+            <div style={{ background: '#fff', border: '0.5px solid #CECBF6', borderRadius: 12, padding: '14px 16px', fontSize: 12, color: '#5F5E5A' }}>
+              Aucun signal géopolitique publié pour le moment.
+            </div>
+          )}
         </div>
       </section>
 
