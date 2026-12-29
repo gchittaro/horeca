@@ -21,18 +21,43 @@ export async function GET(request: Request) {
   )
 
   const articles: unknown[] = []
+  const diagnostics: string[] = []
+  const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 
-  for (const kw of KEYWORDS) {
+  for (let i = 0; i < KEYWORDS.length; i++) {
+    const kw = KEYWORDS[i]
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 20000)
     try {
       const q = encodeURIComponent(kw)
-      const res = await fetch(`https://api.gdeltproject.org/api/v2/doc/doc?query=${q}&mode=artlist&maxrecords=5&format=json`, { next: { revalidate: 0 } })
-      const data = await res.json()
-      if (data?.articles) articles.push(...data.articles)
-    } catch { /* continue */ }
+      const res = await fetch(`https://api.gdeltproject.org/api/v2/doc/doc?query=${q}&mode=artlist&maxrecords=5&format=json`, {
+        next: { revalidate: 0 },
+        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; HoReCaWatch/1.0)' },
+        signal: controller.signal,
+      })
+      const text = await res.text()
+      if (!res.ok) {
+        diagnostics.push(`${kw}: HTTP ${res.status} ${text.slice(0, 120)}`)
+      } else {
+        try {
+          const data = JSON.parse(text)
+          if (Array.isArray(data?.articles)) articles.push(...data.articles)
+          else diagnostics.push(`${kw}: réponse sans articles (${text.slice(0, 100)})`)
+        } catch {
+          diagnostics.push(`${kw}: JSON invalide (${text.slice(0, 120)})`)
+        }
+      }
+    } catch (e) {
+      diagnostics.push(`${kw}: ${e instanceof Error ? e.message : String(e)}`)
+    } finally {
+      clearTimeout(timer)
+    }
+    if (i < KEYWORDS.length - 1) await sleep(6000)
   }
 
   if (!articles.length) {
-    return NextResponse.json({ ok: true, signals: 0, reason: 'Aucun article GDELT' })
+    console.error('[cron/fetch-gdelt] Aucun article:', diagnostics)
+    return NextResponse.json({ ok: true, signals: 0, reason: 'Aucun article GDELT', diagnostics })
   }
 
   // Synthèse via Claude
