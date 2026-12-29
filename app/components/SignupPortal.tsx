@@ -151,7 +151,7 @@ export default function SignupPortal() {
             </button>
 
             <div style={{ fontSize: 11, color: '#888780', textAlign: 'center', lineHeight: 1.5 }}>
-              En créant un compte, vous acceptez nos <a href="#" style={{ color: '#534AB7' }}>CGU</a>. Sans engagement.
+              En créant un compte, vous acceptez nos <a href="/cgu" style={{ color: '#534AB7' }}>CGU</a>. Sans engagement.
             </div>
           </form>
         )}
